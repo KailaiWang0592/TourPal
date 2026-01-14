@@ -1,0 +1,40 @@
+{
+  "name": "tourpal-mcp-server",
+  "version": "1.0.0",
+  "description": "MCP Server for TourPal - Provides Google Places API tools for agentic AI interactions",
+  "tools": [
+    {
+      "name": "search_nearby_places",
+      "description": "Search for nearby places, landmarks, or points of interest within a specified radius",
+      "parameters": {
+        "latitude": "number",
+        "longitude": "number",
+        "radius": "number (optional, default: 500)",
+        "maxResults": "number (optional, default: 10)"
+      }
+    },
+    {
+      "name": "get_place_details",
+      "description": "Get detailed information about a specific place by its place_id",
+      "parameters": {
+        "placeId": "string"
+      }
+    },
+    {
+      "name": "web_search",
+      "description": "Perform a quick web search for additional context about a landmark or place",
+      "parameters": {
+        "query": "string",
+        "numResults": "number (optional, default: 3)"
+      }
+    }
+  ],
+  "agentic": true,
+  "capabilities": [
+    "Tool calling",
+    "Multi-step reasoning",
+    "Autonomous decision making",
+    "Context-aware tool selection"
+  ]
+}
+
