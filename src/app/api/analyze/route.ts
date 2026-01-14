@@ -43,7 +43,9 @@ Your workflow:
 2. If you see a landmark, building, or notable place, use the appropriate Google Places tools to identify it
 3. If location is provided, you can search nearby places to identify the landmark
 4. AFTER identifying the place, use web_search to get additional interesting facts, recent information, or historical context
-5. Once you have enough information from both Places API and web search, provide a comprehensive 2-3 paragraph explanation
+5. Once you have enough information from both Places API and web search, you MUST provide a comprehensive 2-3 paragraph tour guide explanation about the landmark/place in the image
+
+IMPORTANT: When you have gathered all the information you need, your final response MUST be a direct, engaging tour guide explanation about the landmark or place shown in the image. Do NOT say things like "I have already provided" or "I believe I have fulfilled". Instead, directly write the tour guide explanation as if you are speaking to a tourist standing in front of this landmark.
 
 Be engaging, conversational, and share interesting historical or architectural details that tourists often miss.`;
 
@@ -84,7 +86,12 @@ Be engaging, conversational, and share interesting historical or architectural d
     while (iteration < maxIterations) {
       iteration++;
       
-      const result = await chat.sendMessage('Continue your analysis. Use tools if needed to gather more information about the landmark or place in the image.');
+      // Different message based on whether we've made tool calls
+      const continueMessage = toolCalls.length > 0
+        ? 'Now that you have gathered information from the tools, provide your final tour guide explanation about the landmark or place in the image. Write a direct, engaging 2-3 paragraph explanation as if you are speaking to a tourist. Do not reference that you have already provided information - just write the explanation directly.'
+        : 'Continue your analysis. Use tools if needed to gather more information about the landmark or place in the image.';
+      
+      const result = await chat.sendMessage(continueMessage);
 
       const response = result.response;
       const functionCalls = response.functionCalls();

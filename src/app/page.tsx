@@ -1,6 +1,30 @@
 'use client';
 import { useState } from 'react';
-import ArchitectureDiagram from '@/components/ArchitectureDiagram';
+
+// Helper function to create concise summary of API response
+function getApiResponseSummary(apiResponse: any): string {
+  if (!apiResponse) return '';
+  
+  if (apiResponse.results && Array.isArray(apiResponse.results)) {
+    return `${apiResponse.results.length} result(s) returned`;
+  }
+  if (apiResponse.result) {
+    return `Place details for: ${apiResponse.result.name || 'Unknown'}`;
+  }
+  if (apiResponse.organic_results && Array.isArray(apiResponse.organic_results)) {
+    return `${apiResponse.organic_results.length} search result(s)`;
+  }
+  
+  const keys = Object.keys(apiResponse);
+  return `${keys.length} field(s): ${keys.slice(0, 3).join(', ')}${keys.length > 3 ? '...' : ''}`;
+}
+
+// Helper function to get concise params summary
+function getParamsSummary(params: any): string {
+  if (!params) return 'None';
+  const keys = Object.keys(params);
+  return keys.map(key => `${key}: ${typeof params[key] === 'object' ? JSON.stringify(params[key]).substring(0, 50) : params[key]}`).join(', ');
+}
 
 export default function Home() {
   const [image, setImage] = useState<string | null>(null);
@@ -11,6 +35,19 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
+  
+  const toggleSection = (sectionId: string) => {
+    setExpandedSections(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(sectionId)) {
+        newSet.delete(sectionId);
+      } else {
+        newSet.add(sectionId);
+      }
+      return newSet;
+    });
+  };
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -103,7 +140,16 @@ export default function Home() {
 
         {/* Architecture Diagram */}
         <div className="mb-8">
-          <ArchitectureDiagram />
+          <div className="w-full p-6 bg-white border-2 border-gray-300 rounded-lg shadow-lg">
+            <h2 className="text-2xl font-bold mb-4 text-gray-900">🏗️ System Architecture & Flow</h2>
+            <div className="w-full flex justify-center">
+              <img 
+                src="/workflow_diagram/workflow_diagram.png" 
+                alt="Workflow Diagram" 
+                className="max-w-full h-auto rounded-lg"
+              />
+            </div>
+          </div>
         </div>
         
         {/* Location Mode Toggle */}
@@ -257,52 +303,124 @@ export default function Home() {
                                   TOOL RESULT - {step.content.tool}
                                 </p>
                                 
-                                {/* API Request Details */}
-                                {step.content.apiRequest && (
-                                  <div className="mb-2">
-                                    <p className="text-xs font-semibold text-blue-700 mb-1">📤 API Request:</p>
-                                    <div className="bg-blue-50 border border-blue-200 p-2 rounded text-xs">
-                                      <div className="mb-1">
-                                        <span className="font-semibold">Method:</span> {step.content.apiRequest.method}
-                                      </div>
-                                      <div className="mb-1">
-                                        <span className="font-semibold">URL:</span> {step.content.apiRequest.url}
-                                      </div>
-                                      {step.content.apiRequest.params && (
-                                        <div>
-                                          <span className="font-semibold">Parameters:</span>
-                                          <pre className="mt-1 whitespace-pre-wrap text-xs font-mono bg-white p-1 rounded border">
-                                            {JSON.stringify(step.content.apiRequest.params, null, 2)}
+                                {/* API Request Details - Collapsible */}
+                                {step.content.apiRequest && (() => {
+                                  const sectionId = `api-request-${step.timestamp}`;
+                                  const isExpanded = expandedSections.has(sectionId);
+                                  return (
+                                    <div className="mb-2">
+                                      <button
+                                        onClick={() => toggleSection(sectionId)}
+                                        className="w-full text-left"
+                                      >
+                                        <p className="text-xs font-semibold text-blue-700 mb-1 flex items-center justify-between">
+                                          <span>📤 API Request:</span>
+                                          <span className="text-blue-500">{isExpanded ? '▼' : '▶'}</span>
+                                        </p>
+                                      </button>
+                                      {isExpanded ? (
+                                        <div className="bg-blue-50 border border-blue-200 p-2 rounded text-xs">
+                                          <div className="mb-1">
+                                            <span className="font-semibold">Method:</span> {step.content.apiRequest.method}
+                                          </div>
+                                          <div className="mb-1">
+                                            <span className="font-semibold">URL:</span> 
+                                            <span className="font-mono text-xs break-all ml-1">{step.content.apiRequest.url}</span>
+                                          </div>
+                                          {step.content.apiRequest.params && (
+                                            <div>
+                                              <span className="font-semibold">Parameters:</span>
+                                              <pre className="mt-1 whitespace-pre-wrap text-xs font-mono bg-white p-1 rounded border max-h-64 overflow-auto">
+                                                {JSON.stringify(step.content.apiRequest.params, null, 2)}
+                                              </pre>
+                                            </div>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <div className="bg-blue-50 border border-blue-200 p-2 rounded text-xs text-gray-600">
+                                          <div className="mb-1">
+                                            <span className="font-semibold">Method:</span> {step.content.apiRequest.method}
+                                          </div>
+                                          <div className="mb-1">
+                                            <span className="font-semibold">URL:</span> 
+                                            <span className="font-mono text-xs break-all ml-1">{step.content.apiRequest.url}</span>
+                                          </div>
+                                          {step.content.apiRequest.params && (
+                                            <div>
+                                              <span className="font-semibold">Parameters:</span>
+                                              <span className="ml-1 text-gray-500">{getParamsSummary(step.content.apiRequest.params)}</span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
+
+                                {/* API Response (Full Raw Data) - Collapsible */}
+                                {step.content.apiResponse && (() => {
+                                  const sectionId = `api-response-${step.timestamp}`;
+                                  const isExpanded = expandedSections.has(sectionId);
+                                  const summary = getApiResponseSummary(step.content.apiResponse);
+                                  return (
+                                    <div className="mb-2">
+                                      <button
+                                        onClick={() => toggleSection(sectionId)}
+                                        className="w-full text-left"
+                                      >
+                                        <p className="text-xs font-semibold text-purple-700 mb-1 flex items-center justify-between">
+                                          <span>📥 API Response (Full Raw Data):</span>
+                                          <span className="text-purple-500">{isExpanded ? '▼' : '▶'}</span>
+                                        </p>
+                                      </button>
+                                      {isExpanded ? (
+                                        <div className="bg-purple-50 border border-purple-200 p-2 rounded text-xs max-h-96 overflow-auto">
+                                          <pre className="whitespace-pre-wrap font-mono text-xs">
+                                            {JSON.stringify(step.content.apiResponse, null, 2)}
+                                          </pre>
+                                        </div>
+                                      ) : (
+                                        <div className="bg-purple-50 border border-purple-200 p-2 rounded text-xs text-gray-600">
+                                          <span className="text-gray-500">{summary || 'Click to expand full response'}</span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
+
+                                {/* Processed Data - Collapsible */}
+                                {step.content.success ? (() => {
+                                  const sectionId = `processed-data-${step.timestamp}`;
+                                  const isExpanded = expandedSections.has(sectionId);
+                                  const dataStr = JSON.stringify(step.content.data, null, 2);
+                                  const preview = dataStr.length > 200 ? dataStr.substring(0, 200) + '...' : dataStr;
+                                  return (
+                                    <div className="mb-2">
+                                      <button
+                                        onClick={() => toggleSection(sectionId)}
+                                        className="w-full text-left"
+                                      >
+                                        <p className="text-xs font-semibold text-green-700 mb-1 flex items-center justify-between">
+                                          <span>✨ Processed Data:</span>
+                                          <span className="text-green-500">{isExpanded ? '▼' : '▶'}</span>
+                                        </p>
+                                      </button>
+                                      {isExpanded ? (
+                                        <div className="text-xs text-gray-600 bg-green-50 p-2 rounded max-h-64 overflow-auto">
+                                          <pre className="whitespace-pre-wrap">
+                                            {dataStr}
+                                          </pre>
+                                        </div>
+                                      ) : (
+                                        <div className="text-xs text-gray-600 bg-green-50 p-2 rounded">
+                                          <pre className="whitespace-pre-wrap text-gray-500">
+                                            {preview}
                                           </pre>
                                         </div>
                                       )}
                                     </div>
-                                  </div>
-                                )}
-
-                                {/* API Response (Full Raw Data) */}
-                                {step.content.apiResponse && (
-                                  <div className="mb-2">
-                                    <p className="text-xs font-semibold text-purple-700 mb-1">📥 API Response (Full Raw Data):</p>
-                                    <div className="bg-purple-50 border border-purple-200 p-2 rounded text-xs max-h-96 overflow-auto">
-                                      <pre className="whitespace-pre-wrap font-mono text-xs">
-                                        {JSON.stringify(step.content.apiResponse, null, 2)}
-                                      </pre>
-                                    </div>
-                                  </div>
-                                )}
-
-                                {/* Processed Data */}
-                                {step.content.success ? (
-                                  <div className="mb-2">
-                                    <p className="text-xs font-semibold text-green-700 mb-1">✨ Processed Data:</p>
-                                    <div className="text-xs text-gray-600 bg-green-50 p-2 rounded max-h-64 overflow-auto">
-                                      <pre className="whitespace-pre-wrap">
-                                        {JSON.stringify(step.content.data, null, 2)}
-                                      </pre>
-                                    </div>
-                                  </div>
-                                ) : (
+                                  );
+                                })() : (
                                   <p className="text-xs text-red-700">{step.content.error}</p>
                                 )}
                               </div>
@@ -343,72 +461,193 @@ export default function Home() {
                           </div>
                           
                           <div className="space-y-3">
-                            {/* Function Call */}
-                            <div>
-                              <p className="text-xs font-semibold text-slate-700 mb-1">📤 Function Call:</p>
-                              <div className="bg-blue-50 border border-blue-200 p-3 rounded">
-                                <pre className="text-xs font-mono text-blue-900 whitespace-pre-wrap overflow-auto">
-                                  {JSON.stringify(tc.functionCall, null, 2)}
-                                </pre>
-                              </div>
-                            </div>
-
-                            {/* Arguments */}
-                            <div>
-                              <p className="text-xs font-semibold text-slate-700 mb-1">📥 Arguments Passed:</p>
-                              <div className="bg-amber-50 border border-amber-200 p-3 rounded">
-                                <pre className="text-xs font-mono text-amber-900 whitespace-pre-wrap overflow-auto">
-                                  {JSON.stringify(tc.functionArguments, null, 2)}
-                                </pre>
-                              </div>
-                            </div>
-
-                            {/* API Request - Show if available */}
-                            {tc.returnValue?.apiRequest && (
-                              <div>
-                                <p className="text-xs font-semibold text-slate-700 mb-1">🌐 API Request (Full Details):</p>
-                                <div className="bg-indigo-50 border border-indigo-200 p-3 rounded">
-                                  <div className="mb-2">
-                                    <span className="text-xs font-semibold text-indigo-800">Method:</span>
-                                    <span className="text-xs text-indigo-900 ml-2">{tc.returnValue.apiRequest.method}</span>
-                                  </div>
-                                  <div className="mb-2">
-                                    <span className="text-xs font-semibold text-indigo-800">URL:</span>
-                                    <span className="text-xs text-indigo-900 ml-2 font-mono break-all">{tc.returnValue.apiRequest.url}</span>
-                                  </div>
-                                  {tc.returnValue.apiRequest.params && (
-                                    <div>
-                                      <span className="text-xs font-semibold text-indigo-800">Parameters:</span>
-                                      <pre className="text-xs font-mono text-indigo-900 whitespace-pre-wrap overflow-auto mt-1 bg-white p-2 rounded border">
-                                        {JSON.stringify(tc.returnValue.apiRequest.params, null, 2)}
+                            {/* Function Call - Collapsible */}
+                            {(() => {
+                              const sectionId = `function-call-${idx}`;
+                              const isExpanded = expandedSections.has(sectionId);
+                              const dataStr = JSON.stringify(tc.functionCall, null, 2);
+                              const preview = dataStr.length > 150 ? dataStr.substring(0, 150) + '...' : dataStr;
+                              return (
+                                <div>
+                                  <button
+                                    onClick={() => toggleSection(sectionId)}
+                                    className="w-full text-left"
+                                  >
+                                    <p className="text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                                      <span>📤 Function Call:</span>
+                                      <span className="text-blue-500">{isExpanded ? '▼' : '▶'}</span>
+                                    </p>
+                                  </button>
+                                  {isExpanded ? (
+                                    <div className="bg-blue-50 border border-blue-200 p-3 rounded">
+                                      <pre className="text-xs font-mono text-blue-900 whitespace-pre-wrap overflow-auto">
+                                        {dataStr}
+                                      </pre>
+                                    </div>
+                                  ) : (
+                                    <div className="bg-blue-50 border border-blue-200 p-3 rounded">
+                                      <pre className="text-xs font-mono text-blue-700 whitespace-pre-wrap text-gray-500">
+                                        {preview}
                                       </pre>
                                     </div>
                                   )}
                                 </div>
-                              </div>
-                            )}
+                              );
+                            })()}
 
-                            {/* API Response - Full Raw Data */}
-                            {tc.returnValue?.apiResponse && (
-                              <div>
-                                <p className="text-xs font-semibold text-slate-700 mb-1">📥 API Response (Full Raw Data):</p>
-                                <div className="bg-purple-50 border border-purple-200 p-3 rounded">
-                                  <pre className="text-xs font-mono text-purple-900 whitespace-pre-wrap overflow-auto max-h-96">
-                                    {JSON.stringify(tc.returnValue.apiResponse, null, 2)}
-                                  </pre>
+                            {/* Arguments - Collapsible */}
+                            {(() => {
+                              const sectionId = `function-args-${idx}`;
+                              const isExpanded = expandedSections.has(sectionId);
+                              const dataStr = JSON.stringify(tc.functionArguments, null, 2);
+                              const preview = dataStr.length > 150 ? dataStr.substring(0, 150) + '...' : dataStr;
+                              return (
+                                <div>
+                                  <button
+                                    onClick={() => toggleSection(sectionId)}
+                                    className="w-full text-left"
+                                  >
+                                    <p className="text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                                      <span>📥 Arguments Passed:</span>
+                                      <span className="text-amber-500">{isExpanded ? '▼' : '▶'}</span>
+                                    </p>
+                                  </button>
+                                  {isExpanded ? (
+                                    <div className="bg-amber-50 border border-amber-200 p-3 rounded">
+                                      <pre className="text-xs font-mono text-amber-900 whitespace-pre-wrap overflow-auto">
+                                        {dataStr}
+                                      </pre>
+                                    </div>
+                                  ) : (
+                                    <div className="bg-amber-50 border border-amber-200 p-3 rounded">
+                                      <pre className="text-xs font-mono text-amber-700 whitespace-pre-wrap text-gray-500">
+                                        {preview}
+                                      </pre>
+                                    </div>
+                                  )}
                                 </div>
-                              </div>
-                            )}
+                              );
+                            })()}
 
-                            {/* Return Value (Processed Data) */}
-                            <div>
-                              <p className="text-xs font-semibold text-slate-700 mb-1">✨ Return Value (Processed Data):</p>
-                              <div className={`border p-3 rounded ${tc.success ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-                                <pre className={`text-xs font-mono whitespace-pre-wrap overflow-auto max-h-96 ${tc.success ? 'text-green-900' : 'text-red-900'}`}>
-                                  {JSON.stringify(tc.returnValue, null, 2)}
-                                </pre>
-                              </div>
-                            </div>
+                            {/* API Request - Show if available - Collapsible */}
+                            {tc.returnValue?.apiRequest && (() => {
+                              const sectionId = `detailed-api-request-${idx}`;
+                              const isExpanded = expandedSections.has(sectionId);
+                              return (
+                                <div>
+                                  <button
+                                    onClick={() => toggleSection(sectionId)}
+                                    className="w-full text-left"
+                                  >
+                                    <p className="text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                                      <span>🌐 API Request (Full Details):</span>
+                                      <span className="text-indigo-500">{isExpanded ? '▼' : '▶'}</span>
+                                    </p>
+                                  </button>
+                                  {isExpanded ? (
+                                    <div className="bg-indigo-50 border border-indigo-200 p-3 rounded">
+                                      <div className="mb-2">
+                                        <span className="text-xs font-semibold text-indigo-800">Method:</span>
+                                        <span className="text-xs text-indigo-900 ml-2">{tc.returnValue.apiRequest.method}</span>
+                                      </div>
+                                      <div className="mb-2">
+                                        <span className="text-xs font-semibold text-indigo-800">URL:</span>
+                                        <span className="text-xs text-indigo-900 ml-2 font-mono break-all">{tc.returnValue.apiRequest.url}</span>
+                                      </div>
+                                      {tc.returnValue.apiRequest.params && (
+                                        <div>
+                                          <span className="text-xs font-semibold text-indigo-800">Parameters:</span>
+                                          <pre className="text-xs font-mono text-indigo-900 whitespace-pre-wrap overflow-auto mt-1 bg-white p-2 rounded border max-h-64">
+                                            {JSON.stringify(tc.returnValue.apiRequest.params, null, 2)}
+                                          </pre>
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <div className="bg-indigo-50 border border-indigo-200 p-3 rounded text-xs text-gray-600">
+                                      <div className="mb-1">
+                                        <span className="font-semibold">Method:</span> {tc.returnValue.apiRequest.method}
+                                      </div>
+                                      <div className="mb-1">
+                                        <span className="font-semibold">URL:</span> 
+                                        <span className="font-mono break-all ml-1">{tc.returnValue.apiRequest.url}</span>
+                                      </div>
+                                      {tc.returnValue.apiRequest.params && (
+                                        <div>
+                                          <span className="font-semibold">Parameters:</span>
+                                          <span className="ml-1 text-gray-500">{getParamsSummary(tc.returnValue.apiRequest.params)}</span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
+
+                            {/* API Response - Full Raw Data - Collapsible */}
+                            {tc.returnValue?.apiResponse && (() => {
+                              const sectionId = `detailed-api-response-${idx}`;
+                              const isExpanded = expandedSections.has(sectionId);
+                              const summary = getApiResponseSummary(tc.returnValue.apiResponse);
+                              return (
+                                <div>
+                                  <button
+                                    onClick={() => toggleSection(sectionId)}
+                                    className="w-full text-left"
+                                  >
+                                    <p className="text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                                      <span>📥 API Response (Full Raw Data):</span>
+                                      <span className="text-purple-500">{isExpanded ? '▼' : '▶'}</span>
+                                    </p>
+                                  </button>
+                                  {isExpanded ? (
+                                    <div className="bg-purple-50 border border-purple-200 p-3 rounded">
+                                      <pre className="text-xs font-mono text-purple-900 whitespace-pre-wrap overflow-auto max-h-96">
+                                        {JSON.stringify(tc.returnValue.apiResponse, null, 2)}
+                                      </pre>
+                                    </div>
+                                  ) : (
+                                    <div className="bg-purple-50 border border-purple-200 p-3 rounded text-xs text-gray-600">
+                                      <span className="text-gray-500">{summary || 'Click to expand full response'}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
+
+                            {/* Return Value (Processed Data) - Collapsible */}
+                            {(() => {
+                              const sectionId = `processed-return-${idx}`;
+                              const isExpanded = expandedSections.has(sectionId);
+                              const dataStr = JSON.stringify(tc.returnValue, null, 2);
+                              const preview = dataStr.length > 200 ? dataStr.substring(0, 200) + '...' : dataStr;
+                              return (
+                                <div>
+                                  <button
+                                    onClick={() => toggleSection(sectionId)}
+                                    className="w-full text-left"
+                                  >
+                                    <p className="text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                                      <span>✨ Return Value (Processed Data):</span>
+                                      <span className={tc.success ? 'text-green-500' : 'text-red-500'}>{isExpanded ? '▼' : '▶'}</span>
+                                    </p>
+                                  </button>
+                                  {isExpanded ? (
+                                    <div className={`border p-3 rounded ${tc.success ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+                                      <pre className={`text-xs font-mono whitespace-pre-wrap overflow-auto max-h-96 ${tc.success ? 'text-green-900' : 'text-red-900'}`}>
+                                        {dataStr}
+                                      </pre>
+                                    </div>
+                                  ) : (
+                                    <div className={`border p-3 rounded ${tc.success ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+                                      <pre className={`text-xs font-mono whitespace-pre-wrap ${tc.success ? 'text-green-700' : 'text-red-700'} text-gray-500`}>
+                                        {preview}
+                                      </pre>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                       ))}
